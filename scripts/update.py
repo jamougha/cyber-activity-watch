@@ -58,6 +58,10 @@ INDEX_COLUMNS = ["idx_ransomware", "idx_exploited", "idx_exploit_pressure",
 COLUMNS = ["week"] + RAW_COLUMNS + INDEX_COLUMNS
 
 
+class Skipped(Exception):
+    """A source deliberately not fetched this run (e.g. missing credentials)."""
+
+
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
@@ -301,8 +305,8 @@ def _cf_series(path: str, token: str, weeks) -> dict[dt.date, float]:
 def src_cloudflare(weeks):
     token = os.environ.get("CF_RADAR_TOKEN")
     if not token:
-        log("cloudflare: no CF_RADAR_TOKEN, skipping")
-        return {}
+        log("cloudflare: no CF_RADAR_TOKEN, keeping stored values")
+        raise Skipped("no token")
     l3 = _cf_series("attacks/layer3/timeseries", token, weeks)
     l7 = _cf_series("attacks/layer7/timeseries", token, weeks)
     log(f"cloudflare: {len(l3)} L3 weeks, {len(l7)} L7 weeks")
@@ -444,6 +448,8 @@ def main():
                 if w in merged:
                     merged[w].update({k: v for k, v in vals.items() if v is not None})
             status[name] = "ok"
+        except Skipped as e:
+            status[name] = f"skipped ({e})"
         except Exception as e:  # one broken source must not stop the rest
             log(f"{name}: FAILED ({e!r})")
             status[name] = f"failed: {type(e).__name__}"
@@ -470,7 +476,7 @@ def main():
     compute_indices(rows)
     write_outputs(rows, status)
     log(f"wrote {len(rows)} weeks ({rows[0]['week']} .. {rows[-1]['week']}); status {status}")
-    if all(s != "ok" for s in status.values()):
+    if not any(s == "ok" for s in status.values()):
         sys.exit(1)
 
 

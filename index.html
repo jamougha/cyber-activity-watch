@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Activity Watch</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 12 L5 8 L8 10 L15 3' fill='none' stroke='%23257de0' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="description" content="Weekly public indicators of cyber activity: ransomware leak sites, exploited vulnerabilities, exploit likelihood, DDoS volume and crypto hacks, indexed to 2024.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --deemph: #d6d6d6;
+    --wash-1: rgba(37,125,224,0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --deemph: #444444;
+      --wash-1: rgba(51,140,237,0.12);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 28px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--text-secondary); max-width: 760px; }
+  .meta { font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+  .meta span + span::before { content: " · "; }
+
+  .filters { display: flex; gap: 8px; align-items: center; margin: 24px 0 16px; flex-wrap: wrap; }
+  .filters .label { font-size: 13px; color: var(--text-secondary); margin-right: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+  .seg button {
+    font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--text-primary);
+    padding: 6px 12px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { font-weight: 650; background: var(--grid); }
+  .seg button:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--grid) 50%, transparent); }
+  .seg button:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px 20px 12px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 17px; font-weight: 650; margin: 0; }
+  .card .sub { font-size: 13px; color: var(--text-secondary); margin: 2px 0 10px; max-width: 820px; }
+  .card .sub a, .notes a, footer a { color: inherit; }
+
+  .hero { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+  .hero-figure { font-size: 56px; font-weight: 650; line-height: 1.05; margin: 8px 0 4px; }
+  .hero-unit { font-size: 13px; color: var(--text-secondary); }
+  .deltas { margin-top: 12px; font-size: 14px; }
+  .deltas div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--grid); }
+  .deltas b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 0 0 16px; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    text-decoration: none; color: inherit; display: block;
+  }
+  .tile:hover { border-color: var(--axis); }
+  .tile .t-label { font-size: 13px; color: var(--text-secondary); }
+  .tile .t-value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .t-delta { font-size: 12px; color: var(--text-secondary); }
+
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); margin: 0 0 4px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key-line { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+  .key-bar { width: 8px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .chart { position: relative; width: 100%; outline: none; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart:focus-visible { box-shadow: 0 0 0 2px var(--series-1); border-radius: 4px; }
+  .chart text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .chart text.end { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 5; min-width: 150px;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); padding: 8px 10px; font-size: 12px; display: none;
+  }
+  .tooltip .tt-date { color: var(--text-secondary); margin-bottom: 4px; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .tooltip .tt-row b { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 44px; }
+  .tooltip .tt-row span.n { color: var(--text-secondary); }
+
+  details.table { margin-top: 6px; font-size: 13px; }
+  details.table summary { cursor: pointer; color: var(--text-secondary); padding: 4px 0; }
+  .tablewrap { max-height: 320px; overflow: auto; border: 1px solid var(--grid); border-radius: 8px; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: var(--surface-1); font-weight: 600; color: var(--text-secondary); }
+  .note { font-size: 12px; color: var(--text-secondary); margin: 8px 0 4px; }
+
+  .notes { font-size: 14px; }
+  .notes h2 { margin-bottom: 8px; }
+  .notes ul { padding-left: 20px; margin: 6px 0; }
+  .notes li { margin: 4px 0; }
+  footer { font-size: 12px; color: var(--text-secondary); margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cyber Activity Watch</h1>
+    <p>Five public, weekly-updated measures of cyber activity, each indexed so that its 2024 median&nbsp;=&nbsp;100, and combined into one composite. Updated every Tuesday from open data.</p>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Time range">
+    <span class="label">Range</span>
+    <div class="seg" id="range">
+      <button type="button" data-weeks="52">1 year</button>
+      <button type="button" data-weeks="104">2 years</button>
+      <button type="button" data-weeks="0" aria-pressed="true">Since 2023</button>
+    </div>
+  </div>
+
+  <section class="card" id="composite-card">
+    <div class="hero">
+      <div>
+        <h2>Composite index</h2>
+        <div class="hero-figure" id="hero-value">–</div>
+        <div class="hero-unit" id="hero-unit">2024 median = 100</div>
+        <div class="deltas" id="hero-deltas"></div>
+      </div>
+      <div>
+        <div class="sub">Geometric mean of the five component indices below. Each component is its four-week trailing average divided by its 2024 median.</div>
+        <div class="chart" id="chart-composite"></div>
+      </div>
+    </div>
+    <details class="table" data-table="composite"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <nav class="tiles" id="tiles" aria-label="Component indices"></nav>
+
+  <section class="card" id="ransomware">
+    <h2>Ransomware leak-site victims</h2>
+    <div class="sub">Victims named on extortion leak sites per week, four-week average, as counted by two independent trackers. The gap between them is measurement disagreement, not noise. Sources: <a href="https://www.ransomlook.io">RansomLook</a> (CC BY 4.0), <a href="https://www.ransomware.live">Ransomware.live</a>.</div>
+    <div class="legend" id="legend-ransomware"></div>
+    <div class="chart" id="chart-ransomware"></div>
+    <div class="note">RansomLook dates a post when its scraper first sees it, de-duplicated on group and victim; ransomware.live dates it by the claimed attack/post date, so its latest weeks fill in late. Leak sites only list victims who didn't pay, so a falling payment rate raises these counts.</div>
+    <details class="table" data-table="ransomware"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <section class="card" id="exploited">
+    <h2>Newly confirmed exploited vulnerabilities</h2>
+    <div class="sub">CVEs added to the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities catalogue</a> per week (bars), with four-week average (line).</div>
+    <div class="chart" id="chart-exploited"></div>
+    <div class="note">KEV reflects CISA's confirmation tempo as well as attacker activity, and has a US-government focus.</div>
+    <details class="table" data-table="exploited"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <section class="card" id="pressure">
+    <h2>Exploit pressure (EPSS)</h2>
+    <div class="sub">Sum of all <a href="https://www.first.org/epss/">EPSS</a> scores in the Monday snapshot: the model's expected number of CVEs that will see exploitation attempts in the next 30 days.</div>
+    <div class="chart" id="chart-pressure"></div>
+    <div class="note">Dashed lines mark EPSS model releases, which shift the whole distribution overnight. The component index chain-links across them, assuming no real change in a switch week.</div>
+    <details class="table" data-table="pressure"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <section class="card" id="ddos">
+    <h2>DDoS attack volume</h2>
+    <div class="sub">Share of attack traffic seen by <a href="https://radar.cloudflare.com/security/network-layer">Cloudflare Radar</a>, four-week average, rescaled so each layer's 2024 median = 100. Network layer (L3/4) and application layer (L7).</div>
+    <div class="legend" id="legend-ddos"></div>
+    <div class="chart" id="chart-ddos"></div>
+    <div class="note">Radar publishes normalised volumes, not counts; windows are stitched on eight-week overlaps. Cloudflare data, CC BY-NC 4.0.</div>
+    <details class="table" data-table="ddos"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <section class="card" id="crypto">
+    <h2>Crypto hacks</h2>
+    <div class="sub">Hacks and exploits recorded by <a href="https://defillama.com/hacks">DefiLlama</a> per week (bars), with four-week average (line). Amounts stolen are in the tooltip and table; they are too heavy-tailed to plot.</div>
+    <div class="chart" id="chart-crypto"></div>
+    <div class="note">The count also tracks DefiLlama's coverage, which has widened over time.</div>
+    <details class="table" data-table="crypto"><summary>Show data table</summary><div class="tablewrap"></div></details>
+  </section>
+
+  <section class="card notes">
+    <h2>How the index works</h2>
+    <ul>
+      <li><b>Weeks</b> run Monday to Sunday (UTC); only complete weeks are shown. A GitHub Action refreshes everything every Tuesday morning and re-fetches recent weeks, so the latest values can be revised.</li>
+      <li><b>Component indices</b>: four-week trailing average ÷ median of the same over 2024 × 100. EPSS is a level, so it is not averaged. Ransomware averages the two trackers' indices; DDoS is the geometric mean of the two layers.</li>
+      <li><b>Composite</b>: geometric mean of the five components, so a doubling in any one of them moves it by the same amount.</li>
+      <li><b>Every series is a measurement process</b>: true activity × detection × willingness to report × the collector's coverage. Rising coverage (more leak sites watched, more hacks catalogued) looks like rising activity. Treat changes over months as signal and single weeks as noise.</li>
+    </ul>
+    <p>Data: <a href="data/weekly.csv">weekly.csv</a> · <a href="data/weekly.json">weekly.json</a> · Code: <a href="https://github.com/jamougha/cyber-activity-watch">github.com/jamougha/cyber-activity-watch</a></p>
+  </section>
+
+  <footer>Source: Ransomware.live · RansomLook (CC BY 4.0) · CISA KEV · FIRST EPSS · Cloudflare Radar (CC BY-NC 4.0) · DefiLlama. Not affiliated with any of them.</footer>
+</main>
+
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fmtInt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const fmtUsd = v => v == null ? "–" : v >= 1e9 ? "$" + fmt1.format(v / 1e9) + "B" : v >= 1e6 ? "$" + fmt1.format(v / 1e6) + "M" : v >= 1e3 ? "$" + fmtInt.format(v / 1e3) + "K" : "$" + fmtInt.format(v);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtWeek = s => { const d = new Date(s + "T00:00:00Z"); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+
+let DATA, COLS, RANGE = 0;
+
+function el(tag, attrs = {}, parent) {
+  const isSvg = ["svg","g","path","line","rect","circle","text"].includes(tag);
+  const e = isSvg ? document.createElementNS(NS, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function col(name) { const i = COLS.indexOf(name); return DATA.rows.map(r => r[i]); }
+
+function trailingMean(vals, n = 4) {
+  return vals.map((_, i) => {
+    if (i < n - 1) return null;
+    const w = vals.slice(i - n + 1, i + 1);
+    return w.some(v => v == null) ? null : w.reduce((a, b) => a + b, 0) / n;
+  });
+}
+
+function niceTicks(max, count = 4) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / count, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
+  const ticks = [];
+  for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(+v.toFixed(10));
+  if (ticks[ticks.length - 1] < max) ticks.push(+(ticks[ticks.length - 1] + step).toFixed(10));
+  return ticks;
+}
+const tickLabel = v => v >= 10000 ? fmtInt.format(v / 1000) + "K" : fmtInt.format(v);
+
+/* One chart = shared x (weeks), one y-axis from 0.
+   opts.series: [{name, color, values, kind: "line"|"bar", endLabel}]
+   opts.tooltip(i) -> [{color, kind, value, name}] */
+function drawChart(container, opts) {
+  container.textContent = "";
+  const weeks = DATA.weeksView;
+  const off = DATA.viewOffset;
+  const n = weeks.length;
+  const W = Math.max(container.clientWidth, 280);
+  const narrow = W < 520;
+  const H = opts.height || (narrow ? 200 : 240);
+  const m = { top: 14, right: opts.endLabels === false ? 12 : (narrow ? 52 : 70), bottom: 26, left: 40 };
+  const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+  const series = opts.series.map(s => ({ ...s, v: s.values.slice(off, off + n) }));
+  let max = 0;
+  for (const s of series) for (const v of s.v) if (v != null && v > max) max = v;
+  if (opts.ref) max = Math.max(max, opts.ref.value * 1.1);
+  const ticks = niceTicks(max * 1.04);
+  const ymax = ticks[ticks.length - 1];
+  const step = pw / n;
+  const x = i => m.left + step * (i + 0.5);
+  const y = v => m.top + ph - (v / ymax) * ph;
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opts.label }, container);
+  const g = el("g", {}, svg);
+  for (const t of ticks) {
+    el("line", { x1: m.left, x2: m.left + pw, y1: y(t), y2: y(t), stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1, "shape-rendering": "crispEdges" }, g);
+    const tx = el("text", { x: m.left - 6, y: y(t) + 3.5, "text-anchor": "end" }, g);
+    tx.textContent = tickLabel(t);
+  }
+  // x labels: years (long ranges) or quarters
+  const longRange = n > 70;
+  let lastX = -1e9;
+  weeks.forEach((wk, i) => {
+    const d = new Date(wk + "T00:00:00Z");
+    const prev = i > 0 ? new Date(weeks[i - 1] + "T00:00:00Z") : null;
+    const newYear = !prev || d.getUTCFullYear() !== prev.getUTCFullYear();
+    const newQuarter = !prev || Math.floor(d.getUTCMonth() / 3) !== Math.floor(prev.getUTCMonth() / 3);
+    if ((longRange && newYear && i > 0) || (!longRange && newQuarter && i > 0)) {
+      const label = longRange ? String(d.getUTCFullYear()) : `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`;
+      if (x(i) - lastX < (narrow ? 40 : 50)) return;
+      el("line", { x1: x(i) - step / 2, x2: x(i) - step / 2, y1: m.top + ph, y2: m.top + ph + 4, stroke: css("--axis") }, g);
+      const t = el("text", { x: x(i) - step / 2 + 3, y: m.top + ph + 16 }, g);
+      t.textContent = label;
+      lastX = x(i);
+    }
+  });
+  // vertical event markers (dashed); labels dropped when they would overlap
+  let lastLabelEnd = -1e9;
+  for (const ev of opts.events || []) {
+    const i = ev.index - off;
+    if (i < 0 || i >= n) continue;
+    el("line", { x1: x(i) - step / 2, x2: x(i) - step / 2, y1: m.top, y2: m.top + ph, stroke: css("--text-secondary"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, g);
+    const lx = x(i) - step / 2 + 4;
+    const label = narrow ? ev.short : ev.label;
+    const lw = label.length * 6;
+    if (lx > lastLabelEnd + 6 && lx + lw < W) {
+      const t = el("text", { x: lx, y: m.top + 9 }, g);
+      t.textContent = label;
+      lastLabelEnd = lx + lw;
+    }
+  }
+  // bars
+  for (const s of series.filter(s => s.kind === "bar")) {
+    const bw = Math.max(1, Math.min(24, step - 2));
+    s.v.forEach((v, i) => {
+      if (v == null || v <= 0) return;
+      const h = Math.max(1, y(0) - y(v));
+      el("rect", { x: x(i) - bw / 2, y: y(v), width: bw, height: h, fill: s.color, rx: Math.min(2, bw / 2) }, g);
+    });
+  }
+  // reference line
+  if (opts.ref) {
+    el("line", { x1: m.left, x2: m.left + pw, y1: y(opts.ref.value), y2: y(opts.ref.value), stroke: css("--text-secondary"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, g);
+    const t = el("text", { x: m.left + pw + 4, y: y(opts.ref.value) + 3.5 }, g);
+    t.textContent = opts.ref.label;
+  }
+  // lines
+  for (const s of series.filter(s => s.kind === "line")) {
+    let d = "", pen = false;
+    s.v.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+      pen = true;
+    });
+    if (s.wash) {
+      // soft area under a single headline series
+      let a = "", start = null, last = null;
+      s.v.forEach((v, i) => { if (v == null) return; if (start == null) start = i; last = i; a += (a ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); });
+      if (start != null) el("path", { d: a + `L${x(last)},${y(0)}L${x(start)},${y(0)}Z`, fill: css("--wash-1") }, g);
+    }
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  }
+  // end labels (value at the last point), dropped if they would collide
+  const ends = [];
+  for (const s of series.filter(s => s.kind === "line" && s.endLabel !== false)) {
+    let li = -1;
+    for (let i = n - 1; i >= 0; i--) if (s.v[i] != null) { li = i; break; }
+    if (li < 0) continue;
+    ends.push({ s, i: li, yy: y(s.v[li]) });
+  }
+  const collide = ends.some((a, k) => ends.some((b, j) => j > k && Math.abs(a.yy - b.yy) < 14));
+  for (const e of ends) {
+    el("circle", { cx: x(e.i), cy: e.yy, r: 4, fill: e.s.color, stroke: css("--surface-1"), "stroke-width": 2 }, g);
+    if (!collide && opts.endLabels !== false) {
+      const t = el("text", { x: x(e.i) + 8, y: e.yy + 4, class: "end" }, g);
+      t.textContent = (opts.fmt || fmtInt.format)(e.s.v[e.i]);
+    }
+  }
+
+  // hover layer: crosshair + one tooltip listing every series
+  const hover = el("g", { visibility: "hidden" }, svg);
+  const cross = el("line", { y1: m.top, y2: m.top + ph, stroke: css("--axis"), "stroke-width": 1 }, hover);
+  const dots = series.filter(s => s.kind === "line").map(s => ({ s, c: el("circle", { r: 4, fill: s.color, stroke: css("--surface-1"), "stroke-width": 2 }, hover) }));
+  const tip = el("div", { class: "tooltip", role: "status" }, container);
+  let cur = null;
+  function show(i) {
+    i = Math.max(0, Math.min(n - 1, i));
+    cur = i;
+    hover.setAttribute("visibility", "visible");
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i));
+    for (const d of dots) {
+      const v = d.s.v[i];
+      if (v == null) { d.c.setAttribute("visibility", "hidden"); continue; }
+      d.c.setAttribute("visibility", "visible"); d.c.setAttribute("cx", x(i)); d.c.setAttribute("cy", y(v));
+    }
+    tip.textContent = "";
+    const dt = el("div", { class: "tt-date" }, tip); dt.textContent = "Week of " + fmtWeek(weeks[i]);
+    for (const r of opts.tooltip(i + off)) {
+      const row = el("div", { class: "tt-row" }, tip);
+      if (r.color) el("span", { class: r.kind === "bar" ? "key-bar" : "key-line", style: `background:${r.color}` }, row);
+      else el("span", { class: "key-line", style: "background:transparent" }, row);
+      const b = el("b", {}, row); b.textContent = r.value;
+      const nm = el("span", { class: "n" }, row); nm.textContent = r.name;
+    }
+    tip.style.display = "block";
+    const tw = tip.offsetWidth, cw = container.clientWidth;
+    let left = x(i) + 12;
+    if (left + tw > cw) left = x(i) - tw - 12;
+    tip.style.left = Math.max(0, left) + "px";
+    // keep the tooltip off the data: below the highest point if that is in the top half
+    let hi = Infinity;
+    for (const s of series) { const v = s.v[i]; if (v != null) hi = Math.min(hi, y(v)); }
+    const th = tip.offsetHeight;
+    tip.style.top = (hi < m.top + ph / 2 ? Math.min(m.top + ph - th, hi + 16) : m.top) + "px";
+  }
+  function hide() { hover.setAttribute("visibility", "hidden"); tip.style.display = "none"; cur = null; }
+  const idxAt = ev => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * (W / r.width); return Math.floor((px - m.left) / step); };
+  svg.addEventListener("pointermove", ev => show(idxAt(ev)));
+  svg.addEventListener("pointerdown", ev => show(idxAt(ev)));
+  svg.addEventListener("pointerleave", hide);
+  container.tabIndex = 0;
+  container.setAttribute("aria-label", opts.label + ". Use left and right arrow keys to read weekly values.");
+  container.onkeydown = ev => {
+    if (ev.key === "ArrowRight") { show(cur == null ? n - 1 : cur + 1); ev.preventDefault(); }
+    else if (ev.key === "ArrowLeft") { show(cur == null ? n - 1 : cur - 1); ev.preventDefault(); }
+    else if (ev.key === "Escape") hide();
+  };
+  container.onblur = hide;
+}
+
+function legend(id, items) {
+  const box = document.getElementById(id);
+  box.textContent = "";
+  for (const it of items) {
+    const s = el("span", {}, box);
+    el("span", { class: it.kind === "bar" ? "key-bar" : "key-line", style: `background:${it.color}` }, s);
+    s.appendChild(document.createTextNode(it.name));
+  }
+}
+
+function fillTable(key, headers, rowFn) {
+  const det = document.querySelector(`details[data-table="${key}"]`);
+  const wrap = det.querySelector(".tablewrap");
+  const render = () => {
+    wrap.textContent = "";
+    const t = el("table", {}, wrap), thead = el("thead", {}, t), tr = el("tr", {}, thead);
+    for (const h of headers) { const th = el("th", { scope: "col" }, tr); th.textContent = h; }
+    const tb = el("tbody", {}, t);
+    for (let i = DATA.viewOffset + DATA.weeksView.length - 1; i >= DATA.viewOffset; i--) {
+      const r = el("tr", {}, tb);
+      const cells = [fmtWeek(DATA.weeks[i]), ...rowFn(i)];
+      cells.forEach((c, k) => { const td = el(k === 0 ? "th" : "td", k === 0 ? { scope: "row" } : {}, r); td.textContent = c; });
+    }
+  };
+  det.ontoggle = () => { if (det.open) render(); };
+  if (det.open) render();
+}
+
+const f0 = v => v == null ? "–" : fmtInt.format(v);
+const f1 = v => v == null ? "–" : fmt1.format(v);
+
+function render() {
+  const all = DATA.weeks.length;
+  DATA.viewOffset = RANGE ? Math.max(0, all - RANGE) : 0;
+  DATA.weeksView = DATA.weeks.slice(DATA.viewOffset);
+  const S1 = css("--series-1"), S2 = css("--series-2"), GRAY = css("--deemph");
+  const C = DATA.c;
+
+  // hero
+  const comp = C.composite;
+  let li = comp.length - 1; while (li >= 0 && comp[li] == null) li--;
+  document.getElementById("hero-value").textContent = li >= 0 ? fmtInt.format(comp[li]) : "–";
+  document.getElementById("hero-unit").textContent = li >= 0 ? `Week of ${fmtWeek(DATA.weeks[li])} · 2024 median = 100` : "";
+  const dbox = document.getElementById("hero-deltas"); dbox.textContent = "";
+  for (const [lab, k] of [["4 weeks earlier", 4], ["A year earlier", 52]]) {
+    const prev = comp[li - k];
+    if (prev == null) continue;
+    const row = el("div", {}, dbox);
+    const a = el("span", {}, row); a.textContent = lab;
+    const b = el("b", {}, row);
+    const pct = (comp[li] / prev - 1) * 100;
+    b.textContent = `${fmtInt.format(prev)}  (${pct >= 0 ? "+" : "−"}${fmtInt.format(Math.abs(pct))}%)`;
+  }
+  drawChart(document.getElementById("chart-composite"), {
+    label: "Composite cyber activity index by week",
+    series: [{ name: "Composite", color: S1, values: comp, kind: "line", wash: true }],
+    ref: { value: 100, label: "2024 = 100" },
+    tooltip: i => [
+      { color: S1, value: f0(comp[i]), name: "Composite" },
+      { value: f0(C.idx_ransomware[i]), name: "Ransomware" },
+      { value: f0(C.idx_exploited[i]), name: "Exploited vulns" },
+      { value: f0(C.idx_exploit_pressure[i]), name: "Exploit pressure" },
+      { value: f0(C.idx_ddos[i]), name: "DDoS" },
+      { value: f0(C.idx_crypto[i]), name: "Crypto hacks" },
+    ],
+  });
+  fillTable("composite", ["Week", "Composite", "Ransomware", "Exploited", "Exploit pressure", "DDoS", "Crypto"],
+    i => [comp, C.idx_ransomware, C.idx_exploited, C.idx_exploit_pressure, C.idx_ddos, C.idx_crypto].map(s => f0(s[i])));
+
+  // tiles
+  const tiles = document.getElementById("tiles"); tiles.textContent = "";
+  for (const [name, key, href] of [["Ransomware", "idx_ransomware", "#ransomware"], ["Exploited vulns", "idx_exploited", "#exploited"],
+                                   ["Exploit pressure", "idx_exploit_pressure", "#pressure"], ["DDoS", "idx_ddos", "#ddos"], ["Crypto hacks", "idx_crypto", "#crypto"]]) {
+    const s = C[key]; let j = s.length - 1; while (j >= 0 && s[j] == null) j--;
+    const a = el("a", { class: "tile", href }, tiles);
+    const l = el("div", { class: "t-label" }, a); l.textContent = name;
+    const v = el("div", { class: "t-value" }, a); v.textContent = j >= 0 ? fmtInt.format(s[j]) : "–";
+    const d = el("div", { class: "t-delta" }, a);
+    const p = s[j - 52];
+    d.textContent = p != null ? `${fmtInt.format(p)} a year earlier` : "index";
+  }
+
+  // ransomware
+  const rl = C.ransomlook_posts, rw = C.ransomwarelive_posts;
+  const rlm = trailingMean(rl), rwm = trailingMean(rw);
+  legend("legend-ransomware", [{ name: "RansomLook", color: S1 }, { name: "Ransomware.live", color: S2 }]);
+  drawChart(document.getElementById("chart-ransomware"), {
+    label: "Ransomware leak-site victims per week, four-week average",
+    series: [{ name: "RansomLook", color: S1, values: rlm, kind: "line" }, { name: "Ransomware.live", color: S2, values: rwm, kind: "line" }],
+    tooltip: i => [
+      { color: S1, value: f0(rlm[i]), name: `RansomLook (week: ${f0(rl[i])})` },
+      { color: S2, value: f0(rwm[i]), name: `Ransomware.live (week: ${f0(rw[i])})` },
+    ],
+  });
+  fillTable("ransomware", ["Week", "RansomLook", "4-wk avg", "Ransomware.live", "4-wk avg"], i => [f0(rl[i]), f0(rlm[i]), f0(rw[i]), f0(rwm[i])]);
+
+  // KEV
+  const kev = C.kev_added, kevm = trailingMean(kev), kr = C.kev_ransomware;
+  drawChart(document.getElementById("chart-exploited"), {
+    label: "CVEs added to CISA KEV per week",
+    series: [{ name: "Weekly", color: GRAY, values: kev, kind: "bar" }, { name: "4-week average", color: S1, values: kevm, kind: "line" }],
+    fmt: f1,
+    tooltip: i => [
+      { color: S1, value: f1(kevm[i]), name: "4-week average" },
+      { color: GRAY, kind: "bar", value: f0(kev[i]), name: "added this week" },
+      { value: f0(kr[i]), name: "linked to ransomware" },
+    ],
+  });
+  fillTable("exploited", ["Week", "Added", "Ransomware-linked", "4-wk avg"], i => [f0(kev[i]), f0(kr[i]), f1(kevm[i])]);
+
+  // EPSS
+  const ep = C.epss_expected, ep10 = C.epss_over_10pct, model = C.epss_model;
+  const events = [];
+  for (let i = 1; i < model.length; i++) if (model[i] && model[i - 1] && model[i] !== model[i - 1]) events.push({ index: i, label: "model " + model[i].replace(/^v/, "").slice(0, 7), short: model[i].replace(/^v/, "").slice(0, 7) });
+  drawChart(document.getElementById("chart-pressure"), {
+    label: "Sum of EPSS scores, weekly snapshot",
+    series: [{ name: "Expected exploited CVEs", color: S1, values: ep, kind: "line" }],
+    events,
+    tooltip: i => [
+      { color: S1, value: f0(ep[i]), name: "expected CVEs exploited (30 days)" },
+      { value: f0(ep10[i]), name: "CVEs with EPSS ≥ 10%" },
+      { value: model[i] || "–", name: "model" },
+      { value: f0(C.idx_exploit_pressure[i]), name: "index (chain-linked)" },
+    ],
+  });
+  fillTable("pressure", ["Week", "Sum of EPSS", "CVEs ≥ 10%", "Model", "Index"], i => [f0(ep[i]), f0(ep10[i]), model[i] || "–", f0(C.idx_exploit_pressure[i])]);
+
+  // DDoS
+  const l3 = C.ddos_l3, l7 = C.ddos_l7, l3m = trailingMean(l3), l7m = trailingMean(l7);
+  legend("legend-ddos", [{ name: "Network layer (L3/4)", color: S1 }, { name: "Application layer (L7)", color: S2 }]);
+  drawChart(document.getElementById("chart-ddos"), {
+    label: "DDoS attack volume index, four-week average",
+    series: [{ name: "L3/4", color: S1, values: l3m, kind: "line" }, { name: "L7", color: S2, values: l7m, kind: "line" }],
+    ref: { value: 100, label: "2024 = 100" },
+    tooltip: i => [
+      { color: S1, value: f0(l3m[i]), name: `Network layer (week: ${f0(l3[i])})` },
+      { color: S2, value: f0(l7m[i]), name: `Application layer (week: ${f0(l7[i])})` },
+    ],
+  });
+  fillTable("ddos", ["Week", "L3/4", "4-wk avg", "L7", "4-wk avg"], i => [f0(l3[i]), f0(l3m[i]), f0(l7[i]), f0(l7m[i])]);
+
+  // crypto
+  const ch = C.crypto_hacks, chm = trailingMean(ch), usd = C.crypto_usd;
+  drawChart(document.getElementById("chart-crypto"), {
+    label: "Crypto hacks recorded by DefiLlama per week",
+    series: [{ name: "Weekly", color: GRAY, values: ch, kind: "bar" }, { name: "4-week average", color: S1, values: chm, kind: "line" }],
+    fmt: f1,
+    tooltip: i => [
+      { color: S1, value: f1(chm[i]), name: "4-week average" },
+      { color: GRAY, kind: "bar", value: f0(ch[i]), name: "hacks this week" },
+      { value: fmtUsd(usd[i]), name: "reported stolen" },
+    ],
+  });
+  fillTable("crypto", ["Week", "Hacks", "4-wk avg", "USD stolen"], i => [f0(ch[i]), f1(chm[i]), fmtUsd(usd[i])]);
+}
+
+async function init() {
+  const res = await fetch("data/weekly.json", { cache: "no-cache" });
+  DATA = await res.json();
+  COLS = DATA.columns;
+  DATA.weeks = col("week");
+  DATA.c = {};
+  for (const c of COLS) DATA.c[c] = col(c);
+  const meta = document.getElementById("meta");
+  const upd = new Date(DATA.updated);
+  const parts = [`Updated ${upd.getUTCDate()} ${MONTHS[upd.getUTCMonth()]} ${upd.getUTCFullYear()}`,
+                 `latest week: ${fmtWeek(DATA.weeks[DATA.weeks.length - 1])}`];
+  const bad = Object.entries(DATA.source_status || {}).filter(([, s]) => s !== "ok").map(([k, s]) => `${k} ${s}`);
+  if (bad.length) parts.push("last run: " + bad.join(", "));
+  for (const p of parts) { const s = el("span", {}, meta); s.textContent = p; }
+
+  const btns = document.querySelectorAll("#range button");
+  btns.forEach(b => b.addEventListener("click", () => {
+    btns.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    RANGE = +b.dataset.weeks;
+    render();
+  }));
+  render();
+  let t;
+  new ResizeObserver(() => { clearTimeout(t); t = setTimeout(render, 120); }).observe(document.querySelector("main"));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+}
+init();
+</script>
+</body>
+</html>

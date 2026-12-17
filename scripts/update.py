@@ -147,11 +147,13 @@ def src_ransomwarelive(weeks, today, full: bool):
         # last three months (late additions) + any month missing from the cache
         have = {k[:7] for k in daily}
         missing = [ym for ym in months[:-3] if f"{ym[0]}-{ym[1]:02d}" not in have]
-        months = missing + months[-3:]
+        months = months[-3:] + missing          # freshest first
         if missing:
             log(f"ransomware.live: filling {len(missing)} missing months")
 
-    first_call = True
+    # bounded so a blocked or slow API can never push the job past its timeout
+    budget = time.monotonic() + 60 * float(os.environ.get("RL_BUDGET_MIN", "110"))
+    first_call, fails = True, 0
     for y, m in months:
         records = None
         lp = Path(local) / f"{y}-{m:02d}.json" if local else None
@@ -160,13 +162,19 @@ def src_ransomwarelive(weeks, today, full: bool):
         elif os.environ.get("RL_OFFLINE"):
             continue
         else:
+            if fails >= 2 or time.monotonic() > budget:
+                log(f"ransomware.live: stopping early ({fails} consecutive failures / time budget); "
+                    "remaining months will be fetched next run")
+                break
             if not first_call:
                 time.sleep(65)
             first_call = False
             try:
                 records = json.loads(get(f"https://api.ransomware.live/v2/victims/{y}/{m:02d}",
-                                         wait=70))
+                                         retries=2, wait=70))
+                fails = 0
             except Exception as e:
+                fails += 1
                 log(f"ransomware.live {y}-{m:02d}: FAILED ({e}); keeping cached counts")
                 continue
         prefix = f"{y}-{m:02d}"
